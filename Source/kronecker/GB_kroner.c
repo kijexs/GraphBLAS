@@ -17,15 +17,19 @@
 // and the typecast Thunk.  Its result is typecast to bool to determine
 // whether the entry is kept.
 
-#define GB_FREE_WORKSPACE               \
-{                                       \
-    GB_Matrix_free (&Awork) ;           \
-    GB_Matrix_free (&Bwork) ;           \
-    GB_FREE_MEMORY (&p, p_size) ;       \
-    GB_FREE_MEMORY (&h32, h_size) ;     \
-    GB_FREE_MEMORY (&h64, h_size) ;     \
-    GB_FREE_MEMORY (&hp32, hp_size) ;   \
-    GB_FREE_MEMORY (&hp64, hp_size) ;   \
+#define GB_FREE_WORKSPACE                               \
+{                                                       \
+    GB_Matrix_free (&Awork) ;                           \
+    GB_Matrix_free (&Bwork) ;                           \
+    GB_FREE_MEMORY (&p, p_size) ;                       \
+    GB_FREE_MEMORY (&h32, h_size) ;                     \
+    GB_FREE_MEMORY (&h64, h_size) ;                     \
+    GB_FREE_MEMORY (&hp32, hp_size) ;                   \
+    GB_FREE_MEMORY (&hp64, hp_size) ;                   \
+    if (C_stub != NULL && C_stub->header_size > 0)      \
+    {                                                   \
+        GB_FREE_MEMORY (&C_stub, C_stub->header_size) ; \
+    }                                                   \
 }
 
 #define GB_FREE_ALL             \
@@ -355,7 +359,7 @@ GrB_Info GB_kroner                  // C = kron (A,B)
                 GrB_Index offset ;
                 
                 #pragma omp for schedule(static)
-                for (GrB_Index k = 0 ; k < work_nvec ; k++)
+                for (int64_t k = 0 ; k < work_nvec ; k++)
                 {
                     GrB_Index j = GBh_M (Mh, k) ;
                     
@@ -419,12 +423,14 @@ GrB_Info GB_kroner                  // C = kron (A,B)
             #define GB_B_ISO B_iso
             #define GB_C_ISO C_iso
             #define P_PTR (C_stub->p)
-            #define P_IS_32 Cp_is_32
+            #define P_IS_32 (C_stub->p_is_32)
             #define GB_MASK_STRUCT Mask_struct
             const bool A_iso = A->iso ;
             const bool B_iso = B->iso ;
             const int64_t asize = A->type->size ;
             const int64_t bsize = B->type->size ;
+            const size_t a_cast_size = A_is_pattern ? 1 : op->xtype->size ;
+            const size_t b_cast_size = B_is_pattern ? 1 : op->ytype->size ;
             const GB_Type_code zcode = select->ztype->code ;
             const GB_Type_code xcode = (select->xtype == NULL) ? 0 : select->xtype->code ;
             const size_t zsize = select->ztype->size ;
@@ -523,8 +529,8 @@ GrB_Info GB_kroner                  // C = kron (A,B)
                 cast_B = GB_cast_factory (op->ytype->code, B->type->code) ;
             }
 
-            #define GB_DECLAREA(a) GB_void a [GB_VLA(asize)]
-            #define GB_DECLAREB(b) GB_void b [GB_VLA(bsize)]
+            #define GB_DECLAREA(a) GB_void a [GB_VLA(a_cast_size)]
+            #define GB_DECLAREB(b) GB_void b [GB_VLA(b_cast_size)]
 
             GB_Ai_DECLARE (Ai, const) ; GB_Ai_PTR (Ai, A) ;
             GB_Bi_DECLARE (Bi, const) ; GB_Bi_PTR (Bi, B) ;
@@ -909,6 +915,8 @@ GrB_Info GB_kroner                  // C = kron (A,B)
         const bool B_iso = B->iso ;
         const int64_t asize = A->type->size ;
         const int64_t bsize = B->type->size ;
+        const size_t a_cast_size = A_is_pattern ? 1 : op->xtype->size ;
+        const size_t b_cast_size = B_is_pattern ? 1 : op->ytype->size ;
         GB_Type_code zcode, xcode ;
         size_t zsize, xsize ;
         GB_cast_function cast_Z_to_bool = NULL, cast_C_to_X = NULL ;
@@ -973,8 +981,8 @@ GrB_Info GB_kroner                  // C = kron (A,B)
 
         #define GB_C_IS_FULL C_is_full
 
-        #define GB_DECLAREA(a) GB_void a [GB_VLA(asize)]
-        #define GB_DECLAREB(b) GB_void b [GB_VLA(bsize)]
+        #define GB_DECLAREA(a) GB_void a [GB_VLA(a_cast_size)]
+        #define GB_DECLAREB(b) GB_void b [GB_VLA(b_cast_size)]
 
         #define GB_GETA(a,Ax,p,iso)                         \
         {                                                   \

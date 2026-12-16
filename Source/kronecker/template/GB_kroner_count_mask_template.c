@@ -199,7 +199,7 @@
         }
 
         #pragma omp for schedule(static)
-        for (GrB_Index k = 0 ; k < Mask->nvec ; k++)
+        for (int64_t k = 0 ; k < Mask->nvec ; k++)
         {
             GrB_Index j = GBh_M (Mh, k) ;
 

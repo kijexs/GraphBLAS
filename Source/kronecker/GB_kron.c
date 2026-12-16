@@ -79,7 +79,7 @@ GrB_Info GB_kron                    // C<M> = accum (C, kron(A,B))
                 "Incompatible type for Kronecker:\n"
                 "selector input type [%s]\n"
                 "cannot be typecast to operator Kronecker result type [%s]",
-                op->ztype->name, sel->xtype->name) ;
+                sel->xtype->name, op->ztype->name) ;
         }
         if (!GB_Type_compatible (GrB_BOOL, sel->ztype))
         {
@@ -114,10 +114,14 @@ GrB_Info GB_kron                    // C<M> = accum (C, kron(A,B))
         Werk)) ;
 
     // delete any lingering zombies and assemble any pending tuples in A and B,
-    // so that cnz = nnz(A) * nnz(B) can be computed.  Updates of C and M are
-    // done after this check.
+    // so that cnz = nnz(A) * nnz(B) can be computed. The mask M is also read directly
+    // by GB_kroner (count and fill), so it must be assembled too.
     GB_MATRIX_WAIT (A) ;
     GB_MATRIX_WAIT (B) ;
+    if (M != NULL)
+    {
+        GB_MATRIX_WAIT (M) ;
+    }
 
     // check the dimensions of C
     int64_t anrows = (A_transpose) ? GB_NCOLS (A) : GB_NROWS (A) ;
@@ -265,7 +269,7 @@ GrB_Info GB_kron                    // C<M> = accum (C, kron(A,B))
     { 
         // Thunk = -(int64_t) Thunk
         GB_cast_scalar (&ithunk, GB_INT64_code, Thunk->x, Thunk->type->code,
-            sizeof (int64_t)) ;
+            Thunk->type->size) ;
         ithunk = -ithunk ;
         Thunk2 = GB_Scalar_wrap (&Thunk2_header, GrB_INT64, &ithunk) ;
     }
@@ -325,7 +329,7 @@ GrB_Info GB_kron                    // C<M> = accum (C, kron(A,B))
 
     if (T->is_csc != C->is_csc)
     {
-        info = GB_transpose_in_place(T, T_is_csc, Werk);
+        info = GB_transpose_in_place(T, C->is_csc, Werk);
 
         if (info != GrB_SUCCESS)
         {
@@ -346,13 +350,13 @@ GrB_Info GB_kron                    // C<M> = accum (C, kron(A,B))
     // overwriting C is safe even if C aliases one of them.
     if (accum == NULL && C_replace && (M == NULL || Mask_is_applicable))
     {
-        return (GB_transplant (C, C->type, &T, Werk)) ;
+        return (GB_transplant_conform (C, C->type, &T, Werk)) ;
     }
-    
-    // The mask is baked into T only when it is non-complemented AND not the
-    // no-accum/no-replace (append) case (where a bare C=T would clear C's
-    // unmasked entries). Otherwise pass M to GB_accum_mask.
-    const bool mask_baked = Mask_is_applicable && (accum != NULL || C_replace) ;
+
+    // The mask is baked into T when non-complemented.  Skipping M is safe
+    // only when outside the mask Z = accum(C,T) = C (accum, no replace);
+    // GB_mask with M==NULL cannot clear C (it ignores C_replace).
+    const bool mask_baked = Mask_is_applicable && (accum != NULL) && !C_replace ;
     return (GB_accum_mask (C, mask_baked ? NULL : M, NULL, accum, &T,
         C_replace, Mask_comp, Mask_struct, Werk)) ;
 }
