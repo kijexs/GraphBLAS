@@ -374,7 +374,7 @@ GrB_Info GB_kroner                  // C = kron (A,B)
                         GrB_Index Mrow = Mask->is_csc ? i : j ;
                         GrB_Index Mcol = Mask->is_csc ? j : i ;
 
-                        if (Mask_struct || (Mask->iso ? ((bool *) Mask->x) [0] : ((bool *) Mask->x) [pM]))
+                        if (Mask_struct || (Mask->iso ? GB_MCAST (Mask->x, 0, msize) : GB_MCAST (Mask->x, pM, msize)))
                         {
                             GrB_Index arow = A_transpose ? (Mcol / bncols)
                                                          : (Mrow / bnrows) ;
@@ -742,7 +742,7 @@ GrB_Info GB_kroner                  // C = kron (A,B)
             C_sparsity, 0, (int64_t) cvlen, (int64_t) cvdim, Werk);
 
         GB_OK(GB_new_bix(&C, 
-            ctype, (int64_t) cvlen, (int64_t) cvdim, GB_ph_malloc, C_is_csc,
+            ctype, (int64_t) cvlen, (int64_t) cvdim, GB_ph_calloc, C_is_csc,
             C_sparsity, true, B->hyper_switch, 0, 0, true, false,
             Cp_is_32, Cj_is_32, Ci_is_32));
 

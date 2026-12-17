@@ -165,7 +165,8 @@
 
     GB_Mi_DECLARE(Mi, ) ;
     GB_Mi_PTR(Mi, Mask) ;
-
+    const size_t msize = Mask->type->size ;
+    const GB_M_TYPE *restrict Mx = (GB_M_TYPE *) Mask->x ;
 
     int64_t bnrows = (B_transpose) ? GB_NCOLS (B) : GB_NROWS (B) ;
     int64_t bncols = (B_transpose) ? GB_NROWS (B) : GB_NCOLS (B) ;
@@ -213,7 +214,7 @@
                 int64_t i = GBi_M (Mi, p, vlen) ;
                 GrB_Index Mrow = Mask->is_csc ? i : j ; GrB_Index Mcol = Mask->is_csc ? j : i ;
 
-                if (GB_MASK_STRUCT || (Mask->iso ? ((bool *)Mask->x)[0] : ((bool *)Mask->x)[p]))
+                if (GB_MASK_STRUCT || (Mask->iso ? GB_MCAST (Mx, 0, msize) : GB_MCAST (Mx, p, msize)))
                 {
                     GrB_Index arow = A_transpose ? (Mcol / bncols) : (Mrow / bnrows);
                     GrB_Index acol = A_transpose ? (Mrow / bnrows) : (Mcol / bncols);
